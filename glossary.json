@@ -1013,5 +1013,560 @@
     "zh": "領域外的生命",
     "note": "用語。與 Foreigner 職階相關",
     "confirmed": true
+  },
+  "ビショーネ": {
+    "zh": "比修內",
+    "note": "角色名。War 9205 主要同行從者",
+    "confirmed": true
+  },
+  "リリス": {
+    "zh": "莉莉絲",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "リリンｓ": {
+    "zh": "莉琳們",
+    "note": "角色名／群體",
+    "confirmed": true
+  },
+  "ダンテ": {
+    "zh": "但丁",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "ハベトロット": {
+    "zh": "哈貝特洛特",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "耀星のハサン": {
+    "zh": "耀星的哈桑",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "紅閻魔": {
+    "zh": "紅閻魔",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "小野小町": {
+    "zh": "小野小町",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "ミニ小町": {
+    "zh": "迷你小町",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "小野篁": {
+    "zh": "小野篁",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "ドゥリー左衛門": {
+    "zh": "難敵左衛門",
+    "note": "角色名。自稱「本老爺」",
+    "confirmed": true
+  },
+  "ドゥリーヨダナ？": {
+    "zh": "難敵？",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "山ン本五郎左衛門": {
+    "zh": "山ン本五郎左衛門",
+    "note": "角色名／妖怪名號",
+    "confirmed": true
+  },
+  "山ン本ドゥリー左衛門": {
+    "zh": "山ン本難敵左衛門",
+    "note": "角色名／襲名全稱",
+    "confirmed": true
+  },
+  "ナッちゃん": {
+    "zh": "娜醬",
+    "note": "角色名。奇吉姆納的暱稱",
+    "confirmed": true
+  },
+  "キジムナー": {
+    "zh": "奇吉姆納",
+    "note": "角色名／沖繩精靈妖怪",
+    "confirmed": true
+  },
+  "団長": {
+    "zh": "團長",
+    "note": "角色名。KOO團團長",
+    "confirmed": true
+  },
+  "団長？": {
+    "zh": "團長？",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "亀姫": {
+    "zh": "龜姬",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "KOO団": {
+    "zh": "KOO團",
+    "note": "組織名。活動怪盜勢力",
+    "confirmed": true
+  },
+  "シサロット": {
+    "zh": "西薩羅特",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "副官": {
+    "zh": "副官",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "ベディヴィエール": {
+    "zh": "貝德維爾",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "キングプロテア": {
+    "zh": "帝王花",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "キングプロテア・オルタ": {
+    "zh": "帝王花・Alter",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "キングプロテア／キングプロテア・オルタ": {
+    "zh": "帝王花／帝王花・Alter",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "呼延灼": {
+    "zh": "呼延灼",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "鬼一法眼": {
+    "zh": "鬼一法眼",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "蘆屋道満": {
+    "zh": "蘆屋道滿",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "黒姫": {
+    "zh": "黑姬",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "インドラ": {
+    "zh": "因陀羅",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "アヴィケブロン": {
+    "zh": "阿維斯布隆",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "ナーサリー・ライム": {
+    "zh": "童謠",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "夢うつつのナーサリー": {
+    "zh": "半夢半醒的童謠",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "虞美人": {
+    "zh": "虞美人",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "鈴鹿御前": {
+    "zh": "鈴鹿御前",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "メカエリチャン": {
+    "zh": "機械伊莉醬",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "刑部姫": {
+    "zh": "刑部姬",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "清姫": {
+    "zh": "清姬",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "ジャガーマン": {
+    "zh": "豹人",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "アンドロメダ": {
+    "zh": "安德洛墨達",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "アナスタシア": {
+    "zh": "安娜塔西亞",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "スカサハ＝スカディ": {
+    "zh": "斯卡薩哈＝斯卡蒂",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "エミヤ": {
+    "zh": "衛宮",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "カルナ": {
+    "zh": "迦爾納",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "アシュヴァッターマン": {
+    "zh": "馬嘶",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "エリセ": {
+    "zh": "繪里瀨",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "デオン": {
+    "zh": "迪昂",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "マリー": {
+    "zh": "瑪麗",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "フローラ": {
+    "zh": "芙蘿拉",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "花咲翁": {
+    "zh": "花咲翁",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "ヒルド": {
+    "zh": "希爾德",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "リンド": {
+    "zh": "林德",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "イルス": {
+    "zh": "伊露絲",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "オルトリンデ": {
+    "zh": "奧特琳德",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "スルーズ": {
+    "zh": "斯露德",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "コロンブス？": {
+    "zh": "哥倫布？",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "メジェド様": {
+    "zh": "梅傑德大人",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "エルン": {
+    "zh": "艾倫",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "ヴェルザンディ": {
+    "zh": "薇兒丹蒂",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "アイン": {
+    "zh": "艾因",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "ツヴァイ": {
+    "zh": "茨瓦伊",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "ドライ": {
+    "zh": "德萊",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "輪入道": {
+    "zh": "輪入道",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "ぬらりひょん": {
+    "zh": "滑瓢",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "ぬらりひょんの声": {
+    "zh": "滑瓢的聲音",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "濡れ女": {
+    "zh": "濡女",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "子泣き爺": {
+    "zh": "子泣爺爺",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "神マヤー": {
+    "zh": "神瑪亞",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "鞍野郎": {
+    "zh": "鞍野郎",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "雪ん子": {
+    "zh": "雪童子",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "日和坊": {
+    "zh": "日和坊",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "山童": {
+    "zh": "山童",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "一反木綿": {
+    "zh": "一反木綿",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "遺念火": {
+    "zh": "遺念火",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "小豆洗い": {
+    "zh": "洗豆妖",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "妖怪垢舐め": {
+    "zh": "妖怪垢嘗",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "天井舐め": {
+    "zh": "舔天花板妖",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "枕返し": {
+    "zh": "反枕",
+    "note": "角色名／妖怪",
+    "confirmed": true
+  },
+  "レディ・ロングアーム": {
+    "zh": "長臂女士",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "ミス・トールフット": {
+    "zh": "長腳小姐",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "キュケかけお姉さん": {
+    "zh": "撒粥大姊姊",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "砂かけお姉さん": {
+    "zh": "撒砂大姊姊",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "化けザメくん": {
+    "zh": "妖怪鯊魚君",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "化けザメちゃん": {
+    "zh": "妖怪鯊魚醬",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "化けザメくん＆化けザメちゃん": {
+    "zh": "妖怪鯊魚君＆妖怪鯊魚醬",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "謎のプロデューサー": {
+    "zh": "謎之製作人",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "謎のプロデューサー（借金持ち）": {
+    "zh": "謎之製作人（負債累累）",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "おみぃさん": {
+    "zh": "阿美姊",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "ミストレスＣ": {
+    "zh": "女主人C",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "警備兵": {
+    "zh": "警備兵",
+    "note": "角色名／群體",
+    "confirmed": true
+  },
+  "警備兵たち": {
+    "zh": "警備兵們",
+    "note": "角色名／群體",
+    "confirmed": true
+  },
+  "警備兵Ａ": {
+    "zh": "警備兵A",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "警備兵Ｂ": {
+    "zh": "警備兵B",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "警備兵Ｃ": {
+    "zh": "警備兵C",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "警備兵の声": {
+    "zh": "警備兵的聲音",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "特異点の住人": {
+    "zh": "特異點的居民",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "従業員": {
+    "zh": "員工",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "従業員たち": {
+    "zh": "員工們",
+    "note": "角色名／群體",
+    "confirmed": true
+  },
+  "半巨怪": {
+    "zh": "半巨怪",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "アナウンス": {
+    "zh": "廣播",
+    "note": "角色名／系統廣播",
+    "confirmed": true
+  },
+  "イマジナリー酒呑童子": {
+    "zh": "想像中的酒吞童子",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "イマジナリー茨木童子": {
+    "zh": "想像中的茨木童子",
+    "note": "角色名",
+    "confirmed": true
+  },
+  "マジムン": {
+    "zh": "マジムン",
+    "note": "活動專詞。保留片假名；遇ルビ「妖怪(マジムン)」作「妖怪 (マジムン)」",
+    "confirmed": true
+  },
+  "マジムンアイランド": {
+    "zh": "マジムンアイランド",
+    "note": "活動舞台名。保留片假名品牌寫法",
+    "confirmed": true
+  },
+  "まぎーむん": {
+    "zh": "巨怪 (まぎーむん)",
+    "note": "沖繩方言「巨大的東西／巨怪」。依語境用「巨怪 (まぎーむん)」或「巨怪」",
+    "confirmed": true
+  },
+  "マブイ": {
+    "zh": "魂 (マブイ)",
+    "note": "沖繩方言「靈魂」。遇ルビ「魂(マブイ)」作「魂 (マブイ)」",
+    "confirmed": true
+  },
+  "ニライカナイ": {
+    "zh": "儀來河內 (ニライカナイ)",
+    "note": "沖繩神話中的海上理想鄉，視語境可簡稱「儀來河內」或保留原音註記",
+    "confirmed": true
+  },
+  "めんそーれ": {
+    "zh": "歡迎光臨 (めんそーれ)",
+    "note": "沖繩方言招呼語，採自然繁中意譯＋括號保留原音",
+    "confirmed": true
+  },
+  "妖怪襲名": {
+    "zh": "妖怪襲名",
+    "note": "活動設定。從者靈基承襲妖怪性質的機制",
+    "confirmed": true
+  },
+  "百鬼夜行グループ": {
+    "zh": "百鬼夜行集團",
+    "note": "難敵左衛門營運的島嶼組織",
+    "confirmed": true
   }
 }
