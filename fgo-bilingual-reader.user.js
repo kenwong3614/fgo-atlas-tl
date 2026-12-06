@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Atlas Academy FGO 雙語劇情閱讀器 (Gina Cloud Sync)
 // @namespace    https://apps.atlasacademy.io/
-// @version      2.1.2
+// @version      2.1.3
 // @description  一鍵提取乾淨原文給任意 AI 翻譯、無損注入雙語並自動寫入日文錨點上傳 GitHub；自動相容 v2.0 舊版譯文且跨語系不位移
 // @author       Gina
 // @match        https://apps.atlasacademy.io/db/*
@@ -173,13 +173,15 @@
             color: #1a73e8;
         }
 
-        @media (prefers-color-scheme: dark) {
-            body.dark-mode .gina-fgo-tl,
-            [data-bs-theme="dark"] .gina-fgo-tl {
-                background: rgba(138, 180, 248, 0.12);
-                border-left-color: #8ab4f8;
-                color: #f1f3f4;
-            }
+        body.dark-mode .gina-fgo-tl,
+        [data-bs-theme="dark"] .gina-fgo-tl {
+            background: rgba(138, 180, 248, 0.12);
+            border-left-color: #8ab4f8;
+            color: #f1f3f4;
+        }
+        body.dark-mode .gina-speaker-zh,
+        [data-bs-theme="dark"] .gina-speaker-zh {
+            color: #8ab4f8;
         }
 
         body.gina-mode-zh-only .gina-jp-wrapped {
@@ -197,10 +199,15 @@
         }
     `);
 
+    const CACHE_VERSION = 1;
+    const CACHE_TTL_MS = 60 * 60 * 1000; // 1 小時後背景靜默檢查雲端更新
+
     let currentUrl = '';
     let currentScriptId = null;
     let displayMode = 'bilingual';
     let panelEl = null;
+    let loadSeq = 0;
+    let retryTimerId = null;
 
     // 補齊英／繁／簡／日／韓系統演出標籤
     const SKIP_SPEAKERS = /^(BGM|SE|SFX|Sound\s*Effect|Background|BG|Figure|Chara|Character|Picture|Image|Movie|Video|Voice|Label|Scene|Camera|Effect|Play|Format|Fade|Flash|Wait|Jump|Branch|Title|音效|背景|立繪|立绘|圖片|图片|影片|標籤|标签|語音|语音|場景|场景|鏡頭|镜头|特效|播放|標題|标题|立ち絵|効果音|音声|ラベル|画像|動画|演出|カメラ|背景切替|효과음|배경|스탠딩|음성|라벨)$/i;
@@ -214,6 +221,69 @@
     function getScriptIdFromUrl() {
         const match = location.pathname.match(/\/script\/([^/]+)/);
         return match ? match[1] : null;
+    }
+
+    function isJpRegion() {
+        return /^\/db\/JP(\/|$)/i.test(location.pathname);
+    }
+
+    function cancelRetryTimer() {
+        if (retryTimerId !== null) {
+            clearTimeout(retryTimerId);
+            retryTimerId = null;
+        }
+    }
+
+    function cancelPendingLoad() {
+        cancelRetryTimer();
+        loadSeq++;
+        return loadSeq;
+    }
+
+    function extractResponseHeader(headersStr, name) {
+        if (!headersStr) return null;
+        const regex = new RegExp(`^${name}:\\s*(.+)$`, 'im');
+        const match = headersStr.match(regex);
+        return match ? match[1].trim() : null;
+    }
+
+    function readCacheEntry(scriptId) {
+        if (!scriptId) return null;
+        const raw = GM_getValue(`fgo_tl_${scriptId}`, null);
+        if (!raw) return null;
+        try {
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object') return null;
+            if (parsed.__gina_cache_v === CACHE_VERSION && parsed.data && typeof parsed.data === 'object') {
+                return {
+                    data: parsed.data,
+                    savedAt: Number(parsed.savedAt) || 0,
+                    etag: parsed.etag || null,
+                    source: parsed.source || 'cloud'
+                };
+            }
+            // 相容 v2.1.2 舊版純譯文快取（savedAt=0 觸發背景校驗並自動升級封裝）
+            return {
+                data: parsed,
+                savedAt: 0,
+                etag: null,
+                source: 'legacy'
+            };
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function saveCacheEntry(scriptId, tlMap, { etag = null, source = 'cloud', savedAt = Date.now() } = {}) {
+        if (!scriptId || !tlMap || typeof tlMap !== 'object') return;
+        const payload = {
+            __gina_cache_v: CACHE_VERSION,
+            savedAt,
+            etag,
+            source,
+            data: tlMap
+        };
+        GM_setValue(`fgo_tl_${scriptId}`, JSON.stringify(payload));
     }
 
     function utf8ToBase64(str) {
@@ -390,13 +460,24 @@
 
     function clearInjectedDOM() {
         document.querySelectorAll('.gina-fgo-tl, .gina-speaker-zh').forEach(el => el.remove());
+        document.querySelectorAll('span[data-gina-wrap="1"]').forEach(span => {
+            while (span.firstChild) {
+                span.parentNode.insertBefore(span.firstChild, span);
+            }
+            span.remove();
+        });
         document.querySelectorAll('.gina-jp-wrapped').forEach(el => el.classList.remove('gina-jp-wrapped'));
     }
 
-    // 注入／上傳前，自動替每句譯文補上日文原文錨點（並自動清掉舊格式開頭資訊列）
+    function hasJpAnchors(tlMap) {
+        if (!tlMap || typeof tlMap !== 'object') return false;
+        return Object.values(tlMap).some(e => e && typeof e === 'object' && e.jp);
+    }
+
+    // 注入／上傳前，僅在 /JP/ 語區自動替每句譯文補上日文原文錨點（並自動清掉舊格式開頭資訊列）
     function enrichWithJpAnchors(tlMap) {
-        const alreadyAnchored = Object.values(tlMap).some(e => e && typeof e === 'object' && e.jp);
-        if (alreadyAnchored) return tlMap;
+        if (hasJpAnchors(tlMap)) return tlMap;
+        if (!isJpRegion()) return tlMap;
 
         const nodes = scanDialogueNodes();
         const offset = detectLegacyOffset(tlMap);
@@ -432,19 +513,21 @@
         return null;
     }
 
-    function applyTranslation(tlMap, saveToCache = true, sourceLabel = '') {
+    function applyTranslation(tlMap, saveToCache = true, sourceLabel = '', targetScriptId = currentScriptId, cacheOptions = {}) {
         if (!tlMap || typeof tlMap !== 'object') return 0;
+        if (targetScriptId && targetScriptId !== currentScriptId) return 0;
 
         clearInjectedDOM();
         const nodes = scanDialogueNodes();
         let appliedCount = 0;
 
-        const hasJpAnchors = Object.values(tlMap).some(e => e && typeof e === 'object' && e.jp);
-        const legacyOffset = hasJpAnchors ? 0 : detectLegacyOffset(tlMap);
+        const anchored = hasJpAnchors(tlMap);
+        const legacyOffset = anchored ? 0 : detectLegacyOffset(tlMap);
+        const masterName = GM_getValue('fgo_master_name', '藤丸立香');
         const exactBuckets = new Map();
         const textBuckets = new Map();
 
-        if (hasJpAnchors) {
+        if (anchored) {
             Object.keys(tlMap)
                 .sort((a, b) => Number(a) - Number(b))
                 .forEach(k => {
@@ -466,7 +549,7 @@
 
         nodes.forEach(item => {
             let entry = null;
-            if (hasJpAnchors) {
+            if (anchored) {
                 const exactKey = normalizeJpKey(item.isChoice, item.speaker, item.text);
                 entry = popUnused(exactBuckets, exactKey);
                 if (!entry) {
@@ -483,23 +566,25 @@
             if (!entry) return;
 
             let zhText = typeof entry === 'string' ? entry : (entry.t || entry.text || '');
-            const masterName = GM_getValue('fgo_master_name', '藤丸立香');
             zhText = zhText.replace(/\[%1\]/g, masterName);
             const zhSpeaker = typeof entry === 'object' ? (entry.s || entry.speaker || '') : '';
             if (!zhText) return;
 
-            if (!item.isChoice) {
-                Array.from(item.textEl.childNodes).forEach(node => {
-                    if (node.nodeType === Node.ELEMENT_NODE && !node.classList.contains('gina-fgo-tl')) {
-                        node.classList.add('gina-jp-wrapped');
-                    } else if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
-                        const span = document.createElement('span');
-                        span.className = 'gina-jp-wrapped';
-                        node.parentNode.insertBefore(span, node);
-                        span.appendChild(node);
+            Array.from(item.textEl.childNodes).forEach(node => {
+                if (node.nodeType === Node.ELEMENT_NODE) {
+                    if (node.classList.contains('gina-fgo-tl')) return;
+                    if (item.isChoice && (node.matches('ul, ol, table') || node.querySelector('ul, ol, table'))) {
+                        return;
                     }
-                });
-            }
+                    node.classList.add('gina-jp-wrapped');
+                } else if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+                    const span = document.createElement('span');
+                    span.className = 'gina-jp-wrapped';
+                    span.dataset.ginaWrap = '1';
+                    node.parentNode.insertBefore(span, node);
+                    span.appendChild(node);
+                }
+            });
 
             const tlDiv = document.createElement('div');
             tlDiv.className = 'gina-fgo-tl';
@@ -522,11 +607,11 @@
             appliedCount++;
         });
 
-        if (saveToCache && currentScriptId && appliedCount > 0) {
-            GM_setValue(`fgo_tl_${currentScriptId}`, JSON.stringify(tlMap));
+        if (saveToCache && targetScriptId && appliedCount > 0) {
+            saveCacheEntry(targetScriptId, tlMap, cacheOptions);
         }
 
-        const modeTag = hasJpAnchors
+        const modeTag = anchored
             ? '錨點對齊'
             : (legacyOffset > 0 ? `舊檔相容 +${legacyOffset}` : '舊版行號');
         const suffix = sourceLabel ? `（${sourceLabel}・${modeTag}）` : `（${modeTag}）`;
@@ -534,44 +619,107 @@
         return appliedCount;
     }
 
-    function parseTranslationInput(rawText) {
-        let cleaned = rawText.trim();
-        const codeBlockMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
-        if (codeBlockMatch) {
-            cleaned = codeBlockMatch[1].trim();
-        } else {
-            const firstBrace = cleaned.indexOf('{');
-            const lastBrace = cleaned.lastIndexOf('}');
-            if (firstBrace !== -1 && lastBrace > firstBrace) {
-                cleaned = cleaned.slice(firstBrace, lastBrace + 1);
-            }
-        }
-        const parsed = JSON.parse(cleaned);
+    function normalizeTranslationMap(parsed) {
         if (Array.isArray(parsed)) {
             const map = {};
             parsed.forEach(item => {
                 if (item && item.id != null) map[String(item.id)] = item;
             });
+            if (Object.keys(map).length === 0) {
+                throw new Error('JSON 陣列中沒有有效的 id 欄位');
+            }
             return map;
         }
-        return parsed;
+        if (parsed && typeof parsed === 'object') {
+            return parsed;
+        }
+        throw new Error('JSON 根節點必須是物件或陣列');
     }
 
-    async function fetchFromGitHub(scriptId) {
-        if (!isRepoConfigured()) return null;
+    function parseTranslationInput(rawText) {
+        const trimmed = (rawText || '').trim();
+        if (!trimmed) throw new Error('輸入內容為空');
+
+        const blockRegex = /```([a-zA-Z0-9_-]*)[ \t]*\r?\n?([\s\S]*?)```/g;
+        const candidates = [];
+        let lastBlockError = null;
+        let match;
+
+        while ((match = blockRegex.exec(trimmed)) !== null) {
+            const lang = (match[1] || '').toLowerCase();
+            const body = (match[2] || '').trim();
+            if (!body) continue;
+            try {
+                const map = normalizeTranslationMap(JSON.parse(body));
+                const keys = Object.keys(map);
+                candidates.push({
+                    map,
+                    hasNumericKey: keys.some(k => /^\d+$/.test(k)),
+                    isJsonLang: lang === 'json' || lang === 'jsonc',
+                    size: keys.length
+                });
+            } catch (err) {
+                lastBlockError = err;
+            }
+        }
+
+        if (candidates.length > 0) {
+            candidates.sort((a, b) => {
+                if (a.hasNumericKey !== b.hasNumericKey) return a.hasNumericKey ? -1 : 1;
+                if (a.size !== b.size) return b.size - a.size;
+                if (a.isJsonLang !== b.isJsonLang) return a.isJsonLang ? -1 : 1;
+                return 0;
+            });
+            return candidates[0].map;
+        }
+
+        try {
+            return normalizeTranslationMap(JSON.parse(trimmed));
+        } catch (directErr) {
+            const firstBrace = trimmed.indexOf('{');
+            const lastBrace = trimmed.lastIndexOf('}');
+            if (firstBrace !== -1 && lastBrace > firstBrace) {
+                try {
+                    return normalizeTranslationMap(JSON.parse(trimmed.slice(firstBrace, lastBrace + 1)));
+                } catch (_) {}
+            }
+            const firstBracket = trimmed.indexOf('[');
+            const lastBracket = trimmed.lastIndexOf(']');
+            if (firstBracket !== -1 && lastBracket > firstBracket) {
+                try {
+                    return normalizeTranslationMap(JSON.parse(trimmed.slice(firstBracket, lastBracket + 1)));
+                } catch (_) {}
+            }
+            throw lastBlockError || directErr;
+        }
+    }
+
+    async function fetchFromGitHub(scriptId, ifNoneMatch = null) {
+        if (!isRepoConfigured()) return { status: 'error', error: 'repo_not_configured' };
 
         const filePath = `${GITHUB_DIR}/${scriptId}_zh.json`;
         const rawUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filePath}?t=${Date.now()}`;
+        const headers = {};
+        if (ifNoneMatch) {
+            headers['If-None-Match'] = ifNoneMatch;
+        }
 
         try {
-            const res = await gmFetch({ method: 'GET', url: rawUrl, timeout: 8000 });
-            if (res.status === 200 && res.responseText) {
-                return JSON.parse(res.responseText);
+            const res = await gmFetch({ method: 'GET', url: rawUrl, headers, timeout: 8000 });
+            const etag = extractResponseHeader(res.responseHeaders, 'etag');
+            if (res.status === 304) {
+                return { status: 'not_modified', etag: etag || ifNoneMatch };
             }
-            return null;
+            if (res.status === 200 && res.responseText) {
+                return { status: 'ok', data: JSON.parse(res.responseText), etag };
+            }
+            if (res.status === 404) {
+                return { status: 'not_found' };
+            }
+            return { status: 'error', error: `HTTP ${res.status}` };
         } catch (e) {
             console.error('[Gina FGO] 雲端拉取失敗:', e);
-            return null;
+            return { status: 'error', error: e };
         }
     }
 
@@ -636,21 +784,26 @@
         if (el) el.textContent = msg;
     }
 
+    function syncModeButtonText() {
+        const btn = document.getElementById('gina-btn-mode');
+        if (!btn) return;
+        if (displayMode === 'zh-only') btn.textContent = '模式：純中文';
+        else if (displayMode === 'jp-only') btn.textContent = '模式：純日文';
+        else btn.textContent = '模式：雙語';
+    }
+
     function cycleDisplayMode() {
         document.body.classList.remove('gina-mode-zh-only', 'gina-mode-jp-only');
-        const btn = document.getElementById('gina-btn-mode');
         if (displayMode === 'bilingual') {
             displayMode = 'zh-only';
             document.body.classList.add('gina-mode-zh-only');
-            if (btn) btn.textContent = '模式：純中文';
         } else if (displayMode === 'zh-only') {
             displayMode = 'jp-only';
             document.body.classList.add('gina-mode-jp-only');
-            if (btn) btn.textContent = '模式：純日文';
         } else {
             displayMode = 'bilingual';
-            if (btn) btn.textContent = '模式：雙語';
         }
+        syncModeButtonText();
     }
 
     function copyScriptForAI() {
@@ -688,6 +841,8 @@ ${payload}`;
 
     function openInjectModal() {
         if (document.getElementById('gina-inject-modal')) return;
+        const targetScriptId = currentScriptId;
+        if (!targetScriptId) return;
         const hasToken = !!GM_getValue('gina_gh_token', '').trim();
         const canUpload = hasToken && isRepoConfigured();
 
@@ -696,8 +851,8 @@ ${payload}`;
         bg.className = 'gina-modal-bg';
         bg.innerHTML = `
             <div class="gina-modal">
-                <div style="font-weight:bold; color:#8ab4f8; font-size:15px;">💉 注入繁中翻譯（${currentScriptId}_zh.json）</div>
-                <textarea id="gina-json-input" placeholder='直接 Ctrl+V 貼上 JSON 程式碼塊（貼整段回覆也會自動抓取 JSON，並自動寫入日文錨點）...'></textarea>
+                <div style="font-weight:bold; color:#8ab4f8; font-size:15px;">💉 注入繁中翻譯（<span id="gina-inject-script-id"></span>_zh.json）</div>
+                <textarea id="gina-json-input" placeholder='直接 Ctrl+V 貼上 JSON 程式碼塊（貼整段回覆也會自動抓取 JSON；在 /JP/ 語區會自動寫入日文錨點）...'></textarea>
                 <div class="modal-actions">
                     <label class="checkbox-label">
                         <input type="checkbox" id="gina-auto-upload" ${canUpload ? 'checked' : ''} ${!canUpload ? 'disabled' : ''}>
@@ -711,6 +866,7 @@ ${payload}`;
             </div>
         `;
         document.body.appendChild(bg);
+        document.getElementById('gina-inject-script-id').textContent = targetScriptId;
 
         const textarea = document.getElementById('gina-json-input');
         textarea.focus();
@@ -718,6 +874,12 @@ ${payload}`;
         bg.onclick = (e) => { if (e.target === bg) bg.remove(); };
 
         document.getElementById('gina-modal-apply').onclick = async () => {
+            if (targetScriptId !== currentScriptId) {
+                alert('頁面已切換至其他章節，請重新開啟注入視窗！');
+                bg.remove();
+                return;
+            }
+
             let tlMap;
             try {
                 tlMap = parseTranslationInput(textarea.value);
@@ -726,9 +888,10 @@ ${payload}`;
                 return;
             }
 
+            cancelPendingLoad();
             const enrichedMap = enrichWithJpAnchors(tlMap);
 
-            const count = applyTranslation(enrichedMap, true, '本地注入');
+            const count = applyTranslation(enrichedMap, true, '本地注入', targetScriptId, { source: 'local' });
             if (count === 0) {
                 alert('解析成功，但沒有匹配到任何行號，請確認是否貼錯章節！');
                 return;
@@ -740,10 +903,16 @@ ${payload}`;
             if (shouldUpload) {
                 updateStatus('⏳ 正在上傳至 GitHub...');
                 try {
-                    await uploadToGitHub(currentScriptId, enrichedMap);
-                    updateStatus(`☁️ 已渲染 ${count} 句（含錨點）並同步至 GitHub！`);
+                    await uploadToGitHub(targetScriptId, enrichedMap);
+                    saveCacheEntry(targetScriptId, enrichedMap, { source: 'cloud' });
+                    if (targetScriptId === currentScriptId) {
+                        const anchorNote = hasJpAnchors(enrichedMap) ? '含日文錨點' : '未含日文錨點';
+                        updateStatus(`☁️ 已渲染 ${count} 句（${anchorNote}）並同步至 GitHub！`);
+                    }
                 } catch (err) {
-                    updateStatus(`⚠️ 渲染成功，但上傳失敗`);
+                    if (targetScriptId === currentScriptId) {
+                        updateStatus('⚠️ 渲染成功，但上傳失敗');
+                    }
                     alert(err.message);
                 }
             }
@@ -761,7 +930,7 @@ ${payload}`;
             <div class="gina-modal" style="width: min(420px, 92vw);">
                 <div style="font-weight:bold; color:#8ab4f8; font-size:15px;">👤 設定御主名稱</div>
                 <div style="font-size:12px; color:#9aa0a6;">所有 [%1] 都會被替換成這個名字（預設：藤丸立香）</div>
-                <input type="text" id="gina-master-input" value="${current}" style="padding:8px; font-size:14px;">
+                <input type="text" id="gina-master-input" style="padding:8px; font-size:14px;">
                 <div class="modal-actions" style="justify-content:flex-end;">
                     <button id="gina-master-cancel">取消</button>
                     <button id="gina-master-save" class="primary">儲存並重新渲染</button>
@@ -771,6 +940,7 @@ ${payload}`;
         document.body.appendChild(bg);
 
         const input = document.getElementById('gina-master-input');
+        input.value = current;
         input.focus();
         input.select();
 
@@ -782,7 +952,7 @@ ${payload}`;
             GM_setValue('fgo_master_name', name);
             updateStatus('御主名已設為：' + name);
             bg.remove();
-            setTimeout(() => loadScriptTranslation(0), 200);
+            scheduleLoad(200);
         };
     }
 
@@ -800,7 +970,7 @@ ${payload}`;
                     目標倉庫：<b>${GITHUB_OWNER}/${GITHUB_REPO}</b> (${GITHUB_BRANCH}/${GITHUB_DIR}/)<br>
                     一般讀者免填 Token 即可自動下載翻譯；譯者請貼入具備該倉庫 <b>Contents (Read & Write)</b> 權限的 Fine-grained PAT（僅儲存在你本機油猴中）。
                 </div>
-                <input type="password" id="gina-token-input" placeholder="貼上 github_pat_...（留空代表清除）" value="${savedToken}">
+                <input type="password" id="gina-token-input" placeholder="貼上 github_pat_...（留空代表清除）">
                 <div class="modal-actions" style="justify-content:flex-end;">
                     <button id="gina-set-cancel">取消</button>
                     <button id="gina-set-save" class="primary">儲存 Token</button>
@@ -809,10 +979,13 @@ ${payload}`;
         `;
         document.body.appendChild(bg);
 
+        const tokenInput = document.getElementById('gina-token-input');
+        tokenInput.value = savedToken;
+
         document.getElementById('gina-set-cancel').onclick = () => bg.remove();
         bg.onclick = (e) => { if (e.target === bg) bg.remove(); };
         document.getElementById('gina-set-save').onclick = () => {
-            const val = document.getElementById('gina-token-input').value.trim();
+            const val = tokenInput.value.trim();
             GM_setValue('gina_gh_token', val);
             updateStatus(val ? '🔑 已儲存本機 Token' : '已清除 Token');
             bg.remove();
@@ -820,22 +993,29 @@ ${payload}`;
     }
 
     async function forceSyncCloud() {
-        if (!currentScriptId) return;
+        const expectedScriptId = currentScriptId;
+        if (!expectedScriptId) return;
         if (!isRepoConfigured()) {
             updateStatus('尚未設定 GitHub 倉庫');
             return;
         }
+        const seq = cancelPendingLoad();
         updateStatus('☁️ 正在檢查 GitHub 最新譯文...');
-        const cloudMap = await fetchFromGitHub(currentScriptId);
-        if (cloudMap) {
-            applyTranslation(cloudMap, true, '雲端同步');
-        } else {
+        const res = await fetchFromGitHub(expectedScriptId);
+        if (seq !== loadSeq || expectedScriptId !== currentScriptId) return;
+
+        if (res.status === 'ok' && res.data) {
+            applyTranslation(res.data, true, '雲端同步', expectedScriptId, { etag: res.etag, source: 'cloud' });
+        } else if (res.status === 'not_found') {
             updateStatus('雲端尚無本章節翻譯');
+        } else {
+            updateStatus('⚠️ 雲端同步失敗，請稍後再試');
         }
     }
 
     function clearCache() {
         if (!currentScriptId) return;
+        cancelPendingLoad();
         GM_deleteValue(`fgo_tl_${currentScriptId}`);
         clearInjectedDOM();
         updateStatus('已清除本章節本地快取');
@@ -874,6 +1054,7 @@ ${payload}`;
         document.getElementById('gina-btn-master').onclick = openMasterNameModal;
         document.getElementById('gina-btn-settings').onclick = openSettingsModal;
         document.getElementById('gina-btn-clear').onclick = clearCache;
+        syncModeButtonText();
     }
 
     function removePanel() {
@@ -883,46 +1064,105 @@ ${payload}`;
         }
     }
 
-    async function loadScriptTranslation(retry = 0) {
-        if (!currentScriptId) return;
+    async function revalidateCacheInBackground(expectedScriptId, seq, cachedEntry) {
+        if (!isRepoConfigured() || cachedEntry.source === 'local') return;
+        const res = await fetchFromGitHub(expectedScriptId, cachedEntry.etag);
+        if (seq !== loadSeq || expectedScriptId !== currentScriptId) return;
 
-        const nodes = scanDialogueNodes();
-        if (nodes.length === 0 && retry < 15) {
-            setTimeout(() => loadScriptTranslation(retry + 1), 400);
+        if (res.status === 'not_modified') {
+            saveCacheEntry(expectedScriptId, cachedEntry.data, {
+                etag: res.etag || cachedEntry.etag,
+                source: 'cloud'
+            });
             return;
         }
 
-        const cached = GM_getValue(`fgo_tl_${currentScriptId}`, null);
-        if (cached) {
-            try {
-                applyTranslation(JSON.parse(cached), false, '本地快取');
+        if (res.status === 'ok' && res.data) {
+            const changed = JSON.stringify(res.data) !== JSON.stringify(cachedEntry.data);
+
+            if (changed) {
+                applyTranslation(res.data, true, '雲端已更新', expectedScriptId, {
+                    etag: res.etag,
+                    source: 'cloud'
+                });
+            } else {
+                saveCacheEntry(expectedScriptId, res.data, {
+                    etag: res.etag || cachedEntry.etag,
+                    source: 'cloud'
+                });
+            }
+        }
+    }
+
+    async function loadScriptTranslation(retry = 0, seq = loadSeq, expectedScriptId = currentScriptId) {
+        if (seq !== loadSeq || !expectedScriptId || expectedScriptId !== currentScriptId) return;
+
+        const nodes = scanDialogueNodes();
+        if (nodes.length === 0) {
+            if (retry < 15) {
+                retryTimerId = setTimeout(() => {
+                    retryTimerId = null;
+                    loadScriptTranslation(retry + 1, seq, expectedScriptId);
+                }, 400);
+            } else {
+                updateStatus('未偵測到對話內容');
+            }
+            return;
+        }
+
+        const cachedEntry = readCacheEntry(expectedScriptId);
+        if (cachedEntry) {
+            const applied = applyTranslation(cachedEntry.data, false, '本地快取', expectedScriptId);
+            if (applied > 0) {
+                const isStale = Date.now() - cachedEntry.savedAt >= CACHE_TTL_MS;
+                if (isStale) {
+                    revalidateCacheInBackground(expectedScriptId, seq, cachedEntry);
+                }
                 return;
-            } catch (_) {}
+            }
         }
 
         if (isRepoConfigured()) {
             updateStatus('☁️ 檢查 GitHub 雲端翻譯...');
-            const cloudMap = await fetchFromGitHub(currentScriptId);
-            if (cloudMap) {
-                applyTranslation(cloudMap, true, '雲端自動載入');
-            } else {
+            const res = await fetchFromGitHub(expectedScriptId);
+            if (seq !== loadSeq || expectedScriptId !== currentScriptId) return;
+
+            if (res.status === 'ok' && res.data) {
+                applyTranslation(res.data, true, '雲端自動載入', expectedScriptId, {
+                    etag: res.etag,
+                    source: 'cloud'
+                });
+            } else if (res.status === 'not_found') {
                 updateStatus('尚無雲端翻譯（可複製原文開翻）');
+            } else {
+                updateStatus('⚠️ 雲端載入失敗（可重試同步）');
             }
         } else {
             updateStatus('就緒（尚未綁定 GitHub 倉庫）');
         }
     }
 
+    function scheduleLoad(delayMs = 500) {
+        const expectedScriptId = currentScriptId;
+        const seq = cancelPendingLoad();
+        if (!expectedScriptId) return;
+        retryTimerId = setTimeout(() => {
+            retryTimerId = null;
+            loadScriptTranslation(0, seq, expectedScriptId);
+        }, delayMs);
+    }
+
     function checkRoute() {
         if (location.href === currentUrl) return;
         currentUrl = location.href;
         currentScriptId = getScriptIdFromUrl();
+        cancelPendingLoad();
 
         if (currentScriptId) {
             createPanel();
             const badge = document.getElementById('gina-script-badge');
             if (badge) badge.textContent = currentScriptId;
-            setTimeout(() => loadScriptTranslation(0), 500);
+            scheduleLoad(500);
         } else {
             removePanel();
         }
