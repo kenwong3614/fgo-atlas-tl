@@ -49,4 +49,23 @@ For detailed localization rules and schema definitions, refer to [FGO_Translatio
 
 ### Full Event (`<warId>`)
 
-Replace Step 1 with `node tools/fetch_war.js <warId> tmp_war/war_<warId>`, audit `stats.json` once into `glossary.json`, then batch-run Steps 3–5 in parallel chunks of 5 scripts via `run_workflow`.
+Use the bundled reusable workflow [scripts/batch_translate.py](./scripts/batch_translate.py) (resumable, auto-chunks scripts >165 lines into 130-line slices, auto-repairs validation errors once):
+
+1. Fetch & parse all scripts in the war:
+   ```powershell
+   node tools/fetch_war.js <warId> tmp_war/war_<warId>
+   node tools/parse_scripts.js tmp_war/war_<warId>/raw tmp_war/war_<warId>/parsed --stats tmp_war/war_<warId>/stats.json
+   ```
+2. Audit `stats.json` once and add confirmed new speakers/terms to `glossary.json`.
+3. Define a zero-tool `fgo_translator` subagent once (`EnableWriteTools: false`, `EnableMCPTools: false`, `EnableSubagentTools: false`).
+4. Run batches of ~15–20 scripts via `run_workflow` with `ScriptPath` set to `.agents/skills/fgo-script-translator/scripts/batch_translate.py` and:
+   ```json
+   {
+     "parsed_dir": "tmp_war/war_<warId>/parsed",
+     "script_ids": ["..."],
+     "batch_name": "Batch 1",
+     "model": "inherit"
+   }
+   ```
+   *(Omit `script_ids` to process every parsed script in `parsed_dir`; existing `scripts/<id>_zh.json` files are skipped automatically.)*
+5. Run `node tools/validate_repo.js`, then commit & push each completed batch with clean single-line git commands (`git add scripts`, `git commit -m "..."`, `git push origin main`).
