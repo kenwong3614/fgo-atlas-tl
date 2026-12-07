@@ -60,5 +60,6 @@ node tools/validate_repo.js
 | [glossary.json](glossary.json) | 繁中術語庫（Single Source of Truth，324 筆） |
 | [style_anchors.md](style_anchors.md) | 各角色口吻與用詞範例錨點庫 |
 | [FGO_Translation_Guide.md](FGO_Translation_Guide.md) | 翻譯總規範、Schema 定義與省 Token 指南 |
-| [tools/](tools/) | 活動抓檔、解析、動態裁切詞表與 QA 驗證 CLI 工具 |
+| [.agents/skills/fgo-script-translator/](.agents/skills/fgo-script-translator/SKILL.md) | Antigravity 工作區技能（自動觸發省 Token 翻譯管線） |
+| [tools/](tools/) | 活動／單篇抓檔（`fetch_war.js`、`fetch_script.js`）、解析、動態裁切詞表與 QA CLI |
 | [scripts/](scripts/) | 已完成劇本繁中譯文（`<scriptId>_zh.json`） |
