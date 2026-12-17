@@ -2,6 +2,9 @@
 /**
  * Merge minimal AI translation output ({id, s, t}) with parsed JP nodes,
  * backfill jp / jp_s / is_choice anchors, normalize glossary speakers, and validate.
+ * New-file warnings (errors still fail; these only warn):
+ *   - speaker s contains kana (hiragana/katakana letters), excluding ・ and ゠
+ *   - translation t contains plain hiragana reading brackets
  * Usage: node tools/assemble_and_validate.js <parsedJsonPath> <minTlJsonPath> <outPath>
  */
 const fs = require('fs');
@@ -20,6 +23,10 @@ const tlObj = JSON.parse(fs.readFileSync(path.resolve(tlPath), 'utf8'));
 const tlMap = Array.isArray(tlObj)
     ? Object.fromEntries(tlObj.map(item => [String(item.id), item]))
     : tlObj;
+
+// Safe kana range: hiragana + katakana letters, excludes ・ (U+30FB) and ゠ (U+30A0)
+const KANA_IN_SPEAKER = /[\u3041-\u3096\u30a1-\u30fa]/;
+const PLAIN_HIRA_READING = /[（(][\u3040-\u309f\s]+[）)]/;
 
 const errors = [];
 const warnings = [];
@@ -51,6 +58,15 @@ for (const node of parsedNodes) {
             warnings.push(`Speaker normalized at id ${node.id}: "${s}" -> "${expectedZh}" (${node.jp_s})`);
             s = expectedZh;
         }
+    }
+
+    // New-file soft checks (warnings only)
+    if (s && KANA_IN_SPEAKER.test(s)) {
+        warnings.push(`Speaker contains kana at id ${node.id}: "${s}"`);
+    }
+    if (PLAIN_HIRA_READING.test(t)) {
+        const m = t.match(PLAIN_HIRA_READING);
+        warnings.push(`Possible plain hiragana reading brackets in t at id ${node.id}: ${m ? m[0] : ''}`);
     }
 
     const entry = { s, t, jp: node.jp };
